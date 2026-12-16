@@ -246,29 +246,31 @@ const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0
 const x=c.getContext('2d');let W,H;const dp=Math.min(devicePixelRatio||1,1.5);
 const rs=()=>{W=innerWidth;H=innerHeight;c.width=W*dp;c.height=H*dp};rs();addEventListener('resize',rs);
 const spr=col=>{const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba('+col+',1)');r.addColorStop(1,'rgba('+col+',0)');g.fillStyle=r;g.fillRect(0,0,128,128);return s};
-const S=[spr('250,200,163'),spr('226,113,97'),spr('255,230,205')];
-let P=[],last=performance.now(),acc=0;
+const S=[spr('250,200,163'),spr('226,113,97'),spr('255,230,205'),spr('255,214,150'),spr('240,95,55')];
+let P=[],last=performance.now(),acc=0,fa=0;
 function frame(n){
 const dt=Math.min(.05,(n-last)/1000);last=n;
-const since=FXD?(n-FXD)/1000:0,k=FXD?Math.max(0,1-since/3.2):1,inten=FXD?k:Math.min(1,.15+FXP*1.4);
+const since=FXD?(n-FXD)/1000:0,k=FXD?Math.max(0,1-since/1.4):1,inten=FXD?k:Math.min(1,.15+FXP*1.4);
 acc+=dt*(FXD?55*k:8+55*FXP);
-while(acc>1){acc--;const e=Math.random()<.2;P.push({x:W/2+(Math.random()+Math.random()+Math.random()-1.5)*W*.55,y:H+30,vx:(Math.random()-.5)*20,vy:-(e?90+Math.random()*160:35+Math.random()*70),s:e?3+Math.random()*3:90+Math.random()*120,g:e?0:70+Math.random()*60,a:e?.9:.1+Math.random()*.16,l:0,L:e?2.5+Math.random()*2:4+Math.random()*3,i:e?2:(Math.random()<.6?0:1),e:e,ph:Math.random()*6})}
+while(acc>1){acc--;const e=Math.random()<.2;P.push({x:W/2+(Math.random()+Math.random()+Math.random()-1.5)*W*.55,y:H+30,vx:(Math.random()-.5)*20,vy:-(e?70+Math.random()*100:30+Math.random()*50),s:e?3+Math.random()*3:90+Math.random()*120,g:e?0:40+Math.random()*40,a:e?.9:.07+Math.random()*.11,l:0,L:e?1.5+Math.random()*1.2:2+Math.random()*1.5,i:e?2:(Math.random()<.6?0:1),e:e,ph:Math.random()*6})}
+fa+=dt*(FXD?40*k:FXP*40);
+while(fa>1){fa--;P.push({f:1,x:W/2+(Math.random()+Math.random()-1)*W*.55,y:H+10,vx:0,vy:-(80+Math.random()*110),s:50+Math.random()*60,g:-26,a:.45+Math.random()*.25,l:0,L:.6+Math.random()*.6,e:0,ph:Math.random()*6,i:3})}
 x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,W,H);
 const ga=FXD?k:Math.min(1,FXP*1.6);
-if(ga>.01){const r=x.createRadialGradient(W/2,H,0,W/2,H,H*.75);r.addColorStop(0,'rgba(226,113,97,'+.55*ga+')');r.addColorStop(.5,'rgba(226,113,97,'+.16*ga+')');r.addColorStop(1,'rgba(226,113,97,0)');x.fillStyle=r;x.fillRect(0,0,W,H)}
+if(ga>.01){const r=x.createRadialGradient(W/2,H,0,W/2,H,H*.45);r.addColorStop(0,'rgba(226,113,97,'+.55*ga+')');r.addColorStop(.5,'rgba(226,113,97,'+.16*ga+')');r.addColorStop(1,'rgba(226,113,97,0)');x.fillStyle=r;x.fillRect(0,0,W,H)}
 for(let i=P.length-1;i>=0;i--){const q=P[i];q.l+=dt;if(q.l>q.L){P.splice(i,1);continue}
-q.x+=(q.vx+Math.sin(q.l*1.3+q.ph)*(q.e?25:14))*dt;q.y+=q.vy*dt;q.s+=q.g*dt;
-const a=q.a*Math.sin(Math.PI*Math.min(1,q.l/q.L*1.15))*(q.e?1:inten);
-x.globalCompositeOperation=q.e?'lighter':'source-over';x.globalAlpha=Math.max(0,a);x.drawImage(S[q.i],q.x-q.s/2,q.y-q.s/2,q.s,q.s)}
+q.x+=(q.vx+Math.sin(q.l*(q.f?9:1.3)+q.ph)*(q.f?55:q.e?25:14)+(q.f?0:Math.sin(q.l*.7+q.ph*2)*10))*dt;q.y+=q.vy*dt;q.s=Math.max(2,q.s+q.g*dt);
+const a=q.a*Math.sin(Math.PI*Math.min(1,q.l/q.L*1.15))*(q.e||q.f?(FXD?k:1):inten);
+if(q.f){x.globalCompositeOperation='lighter';x.globalAlpha=Math.max(0,a);const w=q.s*.7,h=q.s*2;x.drawImage(S[4],q.x-w/2,q.y-h/2,w,h);x.globalAlpha=Math.max(0,a*.9);x.drawImage(S[3],q.x-w*.3,q.y-h*.3,w*.6,h*.6)}else{x.globalCompositeOperation=q.e?'lighter':'source-over';x.globalAlpha=Math.max(0,a);x.drawImage(S[q.i],q.x-q.s/2,q.y-q.s/2,q.s,q.s)}}
 x.globalAlpha=1;x.globalCompositeOperation='source-over';
-if(FXD&&since>4&&!P.length){c.remove();return}
+if(FXD&&since>1.5){c.remove();return}
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)}
 fx();
 let p=0,raf,tm,ty=0;
 function done(){FXD=performance.now();d.remove();document.body.classList.remove('lock');scrollTo(0,0)}
 function set(v){p=Math.max(0,Math.min(1,v));FXP=p;L.style.transform='rotateY('+(-p*105)+'deg)';R.style.transform='rotateY('+(p*105)+'deg)';H.style.opacity=Math.max(0,1-p*4);d.style.opacity=p>.85?(1-p)/.15:1;if(p>=1)done()}
-function go(t){cancelAnimationFrame(raf);const s=p,st=performance.now(),dur=900*Math.abs(t-s)+150;(function f(n){const k=Math.min(1,(n-st)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;set(s+(t-s)*e);if(k<1&&d.isConnected)raf=requestAnimationFrame(f)})(st)}
+function go(t){cancelAnimationFrame(raf);const s=p,st=performance.now(),dur=650*Math.abs(t-s)+120;(function f(n){const k=Math.min(1,(n-st)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;set(s+(t-s)*e);if(k<1&&d.isConnected)raf=requestAnimationFrame(f)})(st)}
 function settle(){go(p>.3?1:0)}
 d.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(raf);set(p+e.deltaY/700);clearTimeout(tm);tm=setTimeout(settle,160)},{passive:false});
 d.addEventListener('touchstart',e=>{cancelAnimationFrame(raf);ty=e.touches[0].clientY});
