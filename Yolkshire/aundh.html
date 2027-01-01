@@ -24,12 +24,18 @@ button,.btn{font-family:inherit;cursor:pointer;border-radius:var(--radius);-webk
 .regen:disabled{opacity:.55}
 .btn{display:block;padding:16px;background:var(--green);color:#fff;text-align:center;text-decoration:none;font-size:15px;font-weight:600}
 footer{text-align:center;font-size:12px;color:var(--green-dark);opacity:.75}
-.bit{position:fixed;pointer-events:none;color:var(--yellow);animation:fall 3.2s ease-in forwards}
-@keyframes fall{from{transform:none;opacity:1}to{transform:translate(var(--x),85vh) rotate(160deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){.bit{display:none}}
+.burst-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.burst-item { position: absolute; opacity: 0; will-change: transform, opacity; animation-name: burstFall; animation-timing-function: cubic-bezier(.33,.05,.4,1); animation-fill-mode: forwards; }
+@keyframes burstFall {
+  0%   { transform: translate(0,0) scale(var(--s0)) rotate(0deg); opacity: 0; animation-timing-function: cubic-bezier(.34,1.35,.64,1); }
+  10%  { transform: translate(var(--x1),var(--y1)) scale(var(--s1)) rotate(var(--spin1)); opacity: 1; animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  100% { transform: translate(var(--x2),var(--fall-dist)) scale(var(--s2)) rotate(var(--spin2)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div class="burst-layer" id="burst-layer" aria-hidden="true"></div>
 <main>
   <img class="logo" id="logo" src="../assets/yolk_shire_logo_cropped.png" alt="Yolkshire">
   <p class="prompt">↓ Copy the review that matches your experience ↓</p>
@@ -128,19 +134,52 @@ function copyCard(card) {
   navigator.clipboard ? navigator.clipboard.writeText(text).then(done, fallbackCopy) : fallbackCopy();
 }
 
-function burst() {
-  const r = document.getElementById('logo').getBoundingClientRect();
-  for (let i = 0; i < 18; i++) {
-    const el = document.createElement('span');
-    el.className = 'bit';
-    el.textContent = ['★', '🍳', '✨'][i % 3];
-    el.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;animation-delay:${Math.random()}s;--x:${Math.random() * 240 - 120}px;opacity:0`;
-    el.onanimationend = () => el.remove();
-    document.body.appendChild(el);
-  }
+function runBurst() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.getElementById('burst-layer');
+  const originEl = document.getElementById('logo');
+  if (!layer || !originEl) return;
+  const rect = originEl.getBoundingClientRect();
+  const originX = rect.left + rect.width / 2;
+  const originY = rect.top + rect.height * 0.5;
+  const vh = window.innerHeight;
+  const Y = '#f5c800', D = '#d4a800';
+  const items = [['★',Y],['🍳'],['★',D],['✨'],['🍳'],['★',Y],['✨'],['🍳'],['★',D],['✨'],
+                 ['★',Y],['🍳'],['✨'],['★',D],['🍳'],['✨'],['★',Y],['🍳'],['✨'],['★',D]];
+  const emitWindow = 1.0;
+  items.forEach(([ch, color]) => {
+    const el = document.createElement('div');
+    el.className = 'burst-item';
+    const size = Math.random() < 0.5 ? 9 + Math.random() * 8 : 20 + Math.random() * 16;
+    const startX = originX + (Math.random() * 14 - 7);
+    const startY = originY + (Math.random() * 5 - 2.5);
+    const duration = 3 + Math.random() * 1;
+    const delay = Math.random() * emitWindow;
+    const x1 = Math.random() * 70 - 35;
+    const x2 = x1 + (Math.random() * 170 - 70);
+    const fallDist = (vh - startY) + 40 + Math.random() * 60;
+    const spin1 = Math.random() * 40 - 20;
+    const spin2 = spin1 + (Math.random() * 140 - 70);
+    el.textContent = ch;
+    el.style.left = startX + 'px';
+    el.style.top = startY + 'px';
+    el.style.fontSize = size + 'px';
+    if (color) el.style.color = color;
+    const vars = {
+      '--x1': x1 + 'px', '--x2': x2 + 'px', '--y1': (16 + Math.random() * 12) + 'px',
+      '--fall-dist': fallDist + 'px', '--spin1': spin1 + 'deg', '--spin2': spin2 + 'deg',
+      '--s0': 0.15 + Math.random() * 0.1, '--s1': 1.05 + Math.random() * 0.15, '--s2': 0.8 + Math.random() * 0.15
+    };
+    for (const k in vars) el.style.setProperty(k, vars[k]);
+    el.style.animationDuration = duration + 's';
+    el.style.animationDelay = delay + 's';
+    layer.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  });
+  setTimeout(() => { layer.innerHTML = ''; }, (emitWindow + 4.5) * 1000);
 }
 
-burst();
+requestAnimationFrame(() => requestAnimationFrame(runBurst));
 generateAll();
 </script>
 </body>
