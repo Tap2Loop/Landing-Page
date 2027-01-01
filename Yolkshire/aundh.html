@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rate your visit — Yolkshire Aundh</title>
+<meta name="description" content="Enjoyed your meal? Leave a quick Google review for Yolkshire, Aundh.">
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--green-dark:#2D693F;--green:#2d5a1b;--yellow:#f5c800;--off:#fdf9e7;--border:#d8edcc;--muted:#6b8c5a;--text:#1e3a10;--success:#3a9e6a;--radius:14px}
+body{min-height:100vh;background:var(--off);font-family:Inter,-apple-system,sans-serif;color:var(--text);display:flex;justify-content:center;padding:18px 16px 56px}
+main{width:100%;max-width:408px;display:flex;flex-direction:column;gap:14px}
+.logo{width:90px;height:90px;object-fit:contain;border-radius:50%;align-self:center}
+.prompt{background:var(--green);color:#fff;border:2px solid var(--yellow);border-radius:var(--radius);padding:13px 10px;text-align:center;font-size:12.5px;font-weight:500}
+button,.btn{font-family:inherit;cursor:pointer;border-radius:var(--radius);-webkit-tap-highlight-color:transparent}
+.card{background:#f3faec;border:1.5px solid var(--border);border-left:4px solid #3d7a25;color:var(--text);padding:14px;text-align:left;display:flex;flex-direction:column;gap:9px}
+.card.copied{background:rgba(58,158,106,.13);border-color:var(--success)}
+.head{display:flex;justify-content:space-between;font-size:11px;font-weight:600;color:var(--muted)}
+.text{font-size:14px;line-height:1.6}
+.own{text-align:center;font-size:13.5px;font-weight:600;color:var(--green-dark)}
+.regen{padding:13px;border:1.5px solid var(--border);background:#fff;color:var(--green-dark);font-size:14px;font-weight:600}
+.regen:disabled{opacity:.55}
+.btn{display:block;padding:16px;background:var(--green);color:#fff;text-align:center;text-decoration:none;font-size:15px;font-weight:600}
+footer{text-align:center;font-size:12px;color:var(--green-dark);opacity:.75}
+.bit{position:fixed;pointer-events:none;color:var(--yellow);animation:fall 3.2s ease-in forwards}
+@keyframes fall{from{transform:none;opacity:1}to{transform:translate(var(--x),85vh) rotate(160deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bit{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" id="logo" src="../assets/yolk_shire_logo_cropped.png" alt="Yolkshire">
+  <p class="prompt">↓ Copy the review that matches your experience ↓</p>
+  <button class="card" id="c1" onclick="copyCard(this)">
+    <span class="head"><span>Option 1</span><span class="hint">Tap to copy</span></span>
+    <span class="text">Writing…</span>
+  </button>
+  <button class="card" id="c2" onclick="copyCard(this)">
+    <span class="head"><span>Option 2</span><span class="hint">Tap to copy</span></span>
+    <span class="text">Writing…</span>
+  </button>
+  <a class="own" href="https://search.google.com/local/writereview?placeid=ChIJecdWmm2_wjsRtv4frfeTphk" target="_blank" rel="noopener">Prefer to write your own review? Leave a review on Google!</a>
+  <button class="regen" id="regen" onclick="generateAll()">↻ Get new options</button>
+  <a class="btn" href="https://search.google.com/local/writereview?placeid=ChIJecdWmm2_wjsRtv4frfeTphk" target="_blank" rel="noopener">Paste it on Google Reviews</a>
+  <footer>Powered by Tap2Loop</footer>
+</main>
+<script>
+const WORKER_URL = 'https://tap2loop-ai.jeezmanw.workers.dev';
+
+const CONTEXT = `Yolkshire Aundh, the Aundh, Pune outlet of Yolkshire, an egg specialty cafe.
+Uses fresh eggs. Affordable, great value. High-protein egg breakfasts, salads and grilled chicken.
+Egg white option on most dishes. Vegetarian options available.
+Vibe: casual, fun, neighbourhood feel. Young crowd, fitness-conscious professionals, families.
+Key message: eggs are a great protein source and healthy eating can taste good.`;
+
+const SCENARIOS = ['a post-workout protein stop in Aundh','a quick breakfast before work','a lazy weekend brunch','a coffee catch-up that became lunch','bringing a fitness-conscious friend','a high-protein bite between meetings','a solo meal to hit protein goals','a family breakfast in the neighbourhood','a morning meal before a long day','looking for a healthy place near home in Aundh'];
+const ASPECTS = ['protein and how filling it was','feeling light but energetic','fresh ingredients','egg white and healthy options','value for a high-protein meal','the taste of the eggs','the neighbourhood vibe'];
+const BANNED = /\b(legit|honestly|literally|basically|totally|lowkey)\b[\s,]*/gi;
+
+const FALLBACK = [
+  ['Stopped by Yolkshire in Aundh after the gym and the egg whites hit the spot. Filling without feeling heavy.',
+   'Good high-protein breakfast option in Aundh. The eggs were fresh and it kept me going till lunch.'],
+  ["We've found our weekend brunch spot in Aundh. Healthy food that still tastes good, and it didn't cost much.",
+   'Came to Yolkshire Aundh with a friend for a quick bite. Fresh food, plenty of protein and a relaxed vibe.']
+];
+
+const pick = (list, n) => [...list].sort(() => Math.random() - .5).slice(0, n);
+
+function clean(t) {
+  let s = String(t || '').replace(BANNED, '').replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '');
+  s = (s.match(/[^.!?]+[.!?]*/g) || []).slice(0, 3).join('').trim();
+  const words = s.split(' ');
+  if (words.length > 45) s = words.slice(0, 45).join(' ').replace(/[,;:]$/, '') + '.';
+  return s && s[0].toUpperCase() + s.slice(1);
+}
+
+async function fetchReview(slot) {
+  const rules = `Write a positive review, 2 sentences max, focused on ${pick(ASPECTS, 1)}.
+Every review MUST mention "Aundh" naturally. Vary where it appears and how (in Aundh, the Aundh outlet, around Aundh). Never make it the first word.
+Use "Yolkshire" in some reviews, not all. Mention "protein", "healthy" or "fresh" in each.
+Base EACH review on a different scenario from: ${pick(SCENARIOS, 5).join('; ')}.
+Sound like a real person texting a friend: contractions, plain words, no exclamation marks, no emoji, no marketing language.
+Do not start with "The food", "The meal", "This place", "Overall" or "Really". Do not quote prices.
+Return ONLY the review text.`;
+  const res = await fetch(WORKER_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ restaurantContext: CONTEXT, rules, sentiment: 'positive', clientId: 'yolkshire-aundh-' + slot })
+  });
+  if (!res.ok) throw new Error('worker ' + res.status);
+  const review = clean((await res.json()).review);
+  if (!/aundh/i.test(review)) throw new Error('unusable review');
+  return review;
+}
+
+async function generateAll() {
+  const regen = document.getElementById('regen');
+  regen.disabled = true;
+  await Promise.all([1, 2].map(async slot => {
+    const el = document.querySelector(`#c${slot} .text`);
+    el.textContent = 'Writing…';
+    try { el.textContent = await fetchReview(slot); }
+    catch (e) { console.error(e); el.textContent = pick(FALLBACK[slot - 1], 1)[0]; }
+  }));
+  regen.disabled = false;
+}
+
+function copyCard(card) {
+  const text = card.querySelector('.text').textContent;
+  if (text === 'Writing…') return;
+  const hint = card.querySelector('.hint');
+  const done = () => {
+    card.classList.add('copied');
+    hint.textContent = '✓ Copied';
+    setTimeout(() => { card.classList.remove('copied'); hint.textContent = 'Tap to copy'; }, 3000);
+  };
+  const fallbackCopy = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) done();
+  };
+  navigator.clipboard ? navigator.clipboard.writeText(text).then(done, fallbackCopy) : fallbackCopy();
+}
+
+function burst() {
+  const r = document.getElementById('logo').getBoundingClientRect();
+  for (let i = 0; i < 18; i++) {
+    const el = document.createElement('span');
+    el.className = 'bit';
+    el.textContent = ['★', '🍳', '✨'][i % 3];
+    el.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;animation-delay:${Math.random()}s;--x:${Math.random() * 240 - 120}px;opacity:0`;
+    el.onanimationend = () => el.remove();
+    document.body.appendChild(el);
+  }
+}
+
+burst();
+generateAll();
+</script>
+</body>
+</html>
